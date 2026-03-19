@@ -1,0 +1,33 @@
+# Python cache / artifacts (global)
+**/__pycache__/
+**/*.py[cod]
+**/*.pyo
+**/*.pyd
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.cache/
+
+# Virtual environments
+**/.venv/
+**/venv/
+**/env/
+
+# Build / packaging
+**/build/
+**/dist/
+**/*.egg-info/
+
+# Logs / temp files
+**/*.log
+**/*.tmp
+**/*.swp
+
+# IDEs
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
