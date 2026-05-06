@@ -1,5 +1,4 @@
 import aiohttp
-import asyncio
 import re
 from typing import List
 
@@ -14,41 +13,33 @@ headers = {
     'Accept-Language': 'ru-RU,ru;q=0.8,en-US;q=0.5,en;q=0.3',
 }
 
+
 def transliterate(text: str) -> str:
     mapping = {
         'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e',
         'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm',
         'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u',
-        'ф': 'f', 'х': 'kh', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'shch',
+        'ф': 'f', 'х': 'h', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'shch',
         'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya',
         'А': 'A', 'Б': 'B', 'В': 'V', 'Г': 'G', 'Д': 'D', 'Е': 'E', 'Ё': 'E',
         'Ж': 'Zh', 'З': 'Z', 'И': 'I', 'Й': 'Y', 'К': 'K', 'Л': 'L', 'М': 'M',
         'Н': 'N', 'О': 'O', 'П': 'P', 'Р': 'R', 'С': 'S', 'Т': 'T', 'У': 'U',
-        'Ф': 'F', 'Х': 'Kh', 'Ц': 'Ts', 'Ч': 'Ch', 'Ш': 'Sh', 'Щ': 'Shch',
+        'Ф': 'F', 'Х': 'h', 'Ц': 'Ts', 'Ч': 'Ch', 'Ш': 'Sh', 'Щ': 'Shch',
         'Ъ': '', 'Ы': 'Y', 'Ь': '', 'Э': 'E', 'Ю': 'Yu', 'Я': 'Ya'
     }
     return ''.join(mapping.get(ch, ch) for ch in text)
 
 
 def clean_synonym(raw: str) -> str:
-    """
-    Убирает рейтинги в любом виде:
-    - [84] - квадратные скобки
-    - 41 - просто цифры в конце
-    - 42 - цифры без пробела
-    - 40 - хвосты
-    """
     cleaned = re.sub(r'\[\d+\]', '', raw)
     cleaned = re.sub(r'\d+$', '', cleaned)
     cleaned = re.sub(r'\s+\d+$', '', cleaned)
     cleaned = cleaned.strip()
     cleaned = re.sub(r'\d+$', '', cleaned)
-
     return cleaned
 
 
 def get_first_letter_translit(word: str) -> str:
-    """Возвращает транслит первой буквы слова"""
     if not word:
         return ''
     first = word[0].lower()
@@ -63,9 +54,6 @@ def get_first_letter_translit(word: str) -> str:
 
 
 async def fetch_synonyms(session: aiohttp.ClientSession, word: str, limit: int = 2) -> List[str]:
-    """
-    получает синонимы для одного слова
-    """
 
     if re.search(r'[а-яА-ЯёЁ]', word):
         word_latin = transliterate(word.lower())
@@ -78,9 +66,10 @@ async def fetch_synonyms(session: aiohttp.ClientSession, word: str, limit: int =
         first_letter = word_latin[0] if word_latin else ''
 
     url = f"https://synonyms.su/{first_letter}/{word_latin}"
-
+    print(url)
     try:
         async with session.get(url, headers=headers, cookies=cookies) as response:
+
             if response.status == 404:
                 return []
 
@@ -109,26 +98,24 @@ async def fetch_synonyms(session: aiohttp.ClientSession, word: str, limit: int =
                         synonyms.append(cleaned)
                         if len(synonyms) >= limit:
                             break
-
             return synonyms
 
     except Exception as e:
-        print(f"Ошибка для '{word}': {e}")
         return []
 
 
-async def get_synonyms_batch(words: List[str], limit: int = 2, max_concurrent: int = 10) -> dict:
-    """
-    Асинхронно получает синонимы для нескольких слов
-    words: список слов
-    limit: сколько синонимов на слово
-    max_concurrent: максимум одновременных запросов
-    """
+async def get_synonyms_batch(
+    words: List[str],
+    limit: int = 2,
+    max_concurrent: int = 10,
+) -> dict:
     connector = aiohttp.TCPConnector(limit=max_concurrent)
-    timeout = aiohttp.ClientTimeout(total=30)
 
-    async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
-        tasks = [fetch_synonyms(session, word, limit) for word in words]
-        results = await asyncio.gather(*tasks)
-
-    return {word: syns for word, syns in zip(words, results)}
+    result_map = {}
+    async with aiohttp.ClientSession(connector=connector) as session:
+        for word in words:
+            try:
+                result_map[word] = await fetch_synonyms(session, word, limit)
+            except Exception as e:
+                result_map[word] = []
+    return result_map
