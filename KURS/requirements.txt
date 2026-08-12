@@ -1,0 +1,7 @@
+fastapi
+aiohttp
+pydantic
+pydantic-settings
+pymongo
+beautifulsoup4
+uvicorn
